@@ -6,6 +6,7 @@ from html import escape
 from radar import Radar
 from neural import Neural
 from sync import Sync
+from mail_radar import MailRadar
 from performance import decisions
 from strategy import Strategist
 import os
@@ -25,6 +26,7 @@ class Pilot:
         self.radar=Radar(self.root)
         self.neural=Neural(self.root)
         self.sync=Sync(brain)
+        self.mail=MailRadar(brain)
         self.strategist=Strategist(self.root,os.environ.get('HYPERBRAIN_MODEL',''))
     def running(self):
         return self.thread is not None and self.thread.is_alive()
@@ -40,6 +42,7 @@ class Pilot:
         while not self.stop_event.is_set():
             try:
                 self.sync.cycle()
+                if not self.stop_event.is_set(): self.mail.cycle()
                 self.radar.refresh()
                 if not self.stop_event.is_set(): self.cycle()
                 self.error=""
