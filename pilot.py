@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from html import escape
 from radar import Radar
+from strategy import Strategist
+import os
 
 CITIES=("Marseille","Aix-en-Provence","Aubagne","Arles","Martigues","Istres","Salon-de-Provence","Vitrolles","Marignane","La Ciotat","Miramas","Gardanne","Châteaurenard","Allauch","Fos-sur-Mer")
 OFFERS={"clim_neuve":"Installation de climatisation","clim_remplacement":"Remplacement de climatisation","chauffe_eau_neuf":"Installation de chauffe-eau","chauffe_eau_remplacement":"Remplacement de chauffe-eau"}
@@ -18,6 +20,7 @@ class Pilot:
         self.thread=None
         self.error=""
         self.radar=Radar(self.root)
+        self.strategist=Strategist(self.root,os.environ.get('HYPERBRAIN_MODEL',''))
     def running(self):
         return self.thread is not None and self.thread.is_alive()
     def start(self):
@@ -49,6 +52,7 @@ class Pilot:
         ads=[]
         radar=self.radar.report()
         cities=tuple(x['city'] for x in radar.get('ranking',[])) or CITIES
+        strategies=self.strategist.generate(cities,s)
         for city in cities:
             for service,label in OFFERS.items():
                 key=hashlib.sha256((city+service).encode()).hexdigest()[:12]
@@ -60,7 +64,7 @@ class Pilot:
         buf=io.StringIO()
         w=csv.writer(buf);w.writerow(["ville","prestation","titre_brouillon","description","mot_cle","statut"]);w.writerows(ads)
         self.write(self.root/"campaigns.csv",buf.getvalue())
-        report={"mode":"preparation_locale","timestamp":datetime.now(timezone.utc).isoformat(),"plan":plan,"pages":pages,"campaign_count":len(ads),"territory_count":len(cities),"paid_actions":0,"published_pages":0}
+        report={"mode":"preparation_locale","timestamp":datetime.now(timezone.utc).isoformat(),"plan":plan,"pages":pages,"campaign_count":len(ads),"territory_count":len(cities),"strategy_count":len(strategies["strategies"]),"paid_actions":0,"published_pages":0}
         self.write(self.root/"report.json",json.dumps(report,ensure_ascii=False,indent=2))
         with self.brain.tx() as c:
             self.brain.event(c,"pilot_cycle",{"pages":len(pages),"ads":len(ads),"channel":plan["channel"],"suggested_cents":plan["suggested_cents"],"mode":"draft"})
