@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from html import escape
 from radar import Radar
+from search_campaign import draft as search_draft, csv_text as search_csv
 from site_monitor import SiteMonitor
 from readiness import report as readiness_report
 from neural import Neural
@@ -66,6 +67,9 @@ class Pilot:
         tmp.replace(path)
     def cycle(self):
         self.root.mkdir(parents=True,exist_ok=True)
+        campaign=search_draft()
+        self.write(self.root/"search_campaign.json",json.dumps(campaign,ensure_ascii=False,indent=2))
+        self.write(self.root/"search_keywords.csv",search_csv(campaign))
         s=self.brain.snapshot()
         plan=self.brain.plan()
         self.neural.cycle(s['leads'])
