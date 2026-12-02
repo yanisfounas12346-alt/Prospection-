@@ -57,3 +57,6 @@ Connecteur IMAP TLS en lecture seule, toutes les cinq minutes, 30 nouveaux messa
 
 ## V0.11 — file d’actions persistante
 Le pilote transforme les stratégies légères en fiches d'exécution JSON dans generated/actions, dédupliquées par contenu et annulables depuis le tableau de bord. Aucun achat, publication ni appel publicitaire en écriture. Les budgets envisagés ne sont pas réservés et ne doivent pas être additionnés comme un budget autorisé. Les actions annulées restent en mémoire. Les fiches produites sont des préparations locales, pas des campagnes actives.
+
+## V0.12 — demandes de rendez-vous
+Le formulaire collecte une préférence de rappel (matin, après-midi, fin de journée) et la transmet au PC. Le tableau de bord permet de proposer un créneau interne de 30 minutes avec date ISO et décalage horaire explicite. Les conflits entre propositions locales sont contrôlés, mais pas les agendas externes. Aucun rendez-vous n'est confirmé au client, aucun message envoyé. Les anciennes demandes sans préférence peuvent être planifiées avec leur ID. Hébergement public et autorisations externes restent nécessaires.
