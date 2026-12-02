@@ -1,0 +1,54 @@
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
+from html import escape
+from pathlib import Path
+import secrets, hmac
+from brain import Brain, CHANNELS, SERVICES
+
+brain=Brain(str(Path(__file__).with_name("hyperbrain.db")))
+token=secrets.token_urlsafe(32)
+def euros(n): return f"{n/100:.2f} €"
+def options(values): return "".join(f'<option value="{escape(x)}">{escape(x.replace("_"," "))}</option>' for x in values)
+def form(action,body):
+    return f'<form method="post" action="/{action}"><input type="hidden" name="csrf" value="{token}">{body}<button>Valider</button></form>'
+def page(message=""):
+    s=brain.snapshot()
+    p=brain.plan()
+    rows="".join(f'<tr><td>{escape(x["channel"])}</td><td>{x["won"]}</td><td>{x["lost"]}</td><td>{euros(x["cost"])}</td><td>{euros(x["margin"]-x["cost"])}</td></tr>' for x in s["channels"])
+    leads="".join(f'<article>#{x["id"]} · {escape(x["postal"])} · {escape(x["service"])} · {escape(x["contact"])} · {escape(x["status"])}</article>' for x in s["leads"])
+    budget=form("budget",'<label>Budget total en centimes <input type="number" min="0" name="cents" required></label>')
+    lead=form("lead",f'<input name="postal" placeholder="Code postal" required><select name="service">{options(SERVICES)}</select><input name="contact" placeholder="Contact" required><select name="channel">{options(CHANNELS)}</select><select name="urgency"><option value="1">Normal</option><option value="2">Rapide</option><option value="3">Urgent</option></select><label><input type="checkbox" name="consent" required> Contact demandé par le particulier</label>')
+    outcome=form("outcome",'<input type="number" name="id" placeholder="ID prospect" required><select name="status"><option value="qualified">Qualifié</option><option value="won">Signé</option><option value="lost">Perdu</option></select><input type="number" name="margin" value="0" placeholder="Marge en centimes">')
+    return f"""<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HyperBrain Acquisition</title><style>body{{font:16px system-ui;background:#101827;color:#e5edf6;max-width:1000px;margin:40px auto;padding:16px}}section{{background:#1d293b;padding:20px;margin:16px 0;border-radius:12px}}input,select,button{{padding:10px;margin:5px;border-radius:6px;border:1px solid #718096}}button{{background:#5eead4;color:#10242b;font-weight:bold}}table{{width:100%;text-align:left}}td,th{{padding:8px}}small{{color:#a7bacd}}</style><h1>HyperBrain · France Clim</h1><p>Acquisition locale — Bouches-du-Rhône</p><p><strong>{escape(message)}</strong></p><section><h2>Capital disponible : {euros(s["cap"]-s["used"])}</h2><p>Engagements : {euros(s["used"])}</p>{budget}</section><section><h2>Décision adaptative</h2><p>Canal suggéré : {escape(p["channel"])} · test proposé : {euros(p["suggested_cents"])}</p><small>Recommandation uniquement. Aucun paiement ni campagne exécuté.</small></section><section><h2>Performance réelle enregistrée</h2><table><tr><th>Canal</th><th>Signés</th><th>Perdus</th><th>Coût</th><th>Marge - coût</th></tr>{rows}</table></section><section><h2>Nouvelle demande entrante</h2>{lead}</section><section><h2>Retour commercial</h2>{outcome}{leads}</section></html>"""
+class Handler(BaseHTTPRequestHandler):
+    def send_page(self,msg="",status=200):
+        b=page(msg).encode()
+        self.send_response(status)
+        self.send_header("Content-Type","text/html; charset=utf-8")
+        self.send_header("Cache-Control","no-store")
+        self.send_header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+        self.send_header("Content-Length",str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+    def valid_host(self):
+        return self.headers.get("Host") in ("127.0.0.1:8765","localhost:8765")
+    def do_GET(self):
+        if not self.valid_host() or self.path!="/": self.send_error(404); return
+        self.send_page()
+    def do_POST(self):
+        if not self.valid_host(): self.send_error(403); return
+        try:
+            n=int(self.headers.get("Content-Length","0"))
+            if not 0<n<=8192: raise ValueError("Requête invalide")
+            f={k:v[0] for k,v in parse_qs(self.rfile.read(n).decode(),max_num_fields=20).items()}
+            if not hmac.compare_digest(f.get("csrf",""),token): self.send_error(403); return
+            if self.path=="/budget": brain.set_budget(int(f["cents"]))
+            elif self.path=="/lead": brain.lead(f["postal"],f["service"],f["contact"],int(f["urgency"]),f["channel"],f.get("consent")=="on")
+            elif self.path=="/outcome": brain.outcome(int(f["id"]),f["status"],int(f["margin"]))
+            else: self.send_error(404); return
+            self.send_response(303); self.send_header("Location","/"); self.end_headers()
+        except (ValueError,KeyError) as e:
+            self.send_page(str(e),400)
+if __name__=="__main__":
+    print("HyperBrain : http://127.0.0.1:8765")
+    ThreadingHTTPServer(("127.0.0.1",8765),Handler).serve_forever()
