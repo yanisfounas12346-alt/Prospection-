@@ -45,3 +45,6 @@ Dockerfile.gateway permet de construire le service client séparé. Héberger de
 
 ## V0.7 — mesure et optimisation
 Importer les coûts effectivement constatés via le tableau de bord au format CSV reference,date,channel,cost_eur. Références uniques, dates ISO, montants EUR. L'import est transactionnel et idempotent. Les coûts historiques sont comptabilisés même si le plafond est dépassé : les recommandations de dépenses sont alors nulles. Ne pas importer des frais déjà enregistrés dans spend sous une autre référence. Les recommandations sont par canal, pas par campagne, et utilisent des seuils heuristiques (minimum cinq dossiers clos). Aucun connecteur publicitaire réel ni modification de campagnes n'est activé.
+
+## V0.8 — micro-réseaux neuronaux
+MLP en Python standard, recherche de 6 configurations (2/4/8 neurones cachés, deux initialisations), validation et test séparés par ordre d'arrivée des dossiers, erreur de Brier comparée au taux moyen historique. Minimum 80 dossiers clos avec les deux classes dans chaque partition. Les scores restent expérimentaux et ne pilotent ni refus de prospect ni dépense. Aucun nom, contact ou marge n'est utilisé comme caractéristique. Il ne s'agit pas encore de neuroévolution génétique ni de validation prospective; les dates de clôture ne sont pas disponibles.
