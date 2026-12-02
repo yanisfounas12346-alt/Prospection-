@@ -5,6 +5,7 @@ from pathlib import Path
 from html import escape
 from radar import Radar
 from neural import Neural
+from executor import Executor
 from evolution import Evolution
 from ads_reader import AdsReader
 from sync import Sync
@@ -27,6 +28,7 @@ class Pilot:
         self.error=""
         self.radar=Radar(self.root)
         self.neural=Neural(self.root)
+        self.executor=Executor(brain,self.root/'actions')
         self.evolution=Evolution(self.root)
         self.ads=AdsReader(self.root)
         self.sync=Sync(brain)
@@ -69,6 +71,8 @@ class Pilot:
         radar=self.radar.report()
         cities=tuple(x['city'] for x in radar.get('ranking',[])) or CITIES
         strategies=self.strategist.generate(cities,s)
+        self.executor.enqueue(strategies['strategies'])
+        self.executor.cycle()
         for city in cities:
             for service,label in OFFERS.items():
                 key=hashlib.sha256((city+service).encode()).hexdigest()[:12]
