@@ -27,3 +27,6 @@ Collecte consentie via formulaires et API autorisées → qualification → exp�
 ```sh
 python -m unittest -v
 ```
+
+## V0.2 — pilote local
+Démarrer le pilote depuis le tableau de bord. Toutes les 60 secondes il prépare des brouillons pour 15 villes et quatre prestations, un CSV publicitaire et un rapport dans generated/. Il ne publie rien et ne dépense rien. Les textes sont des modèles déterministes, pas une IA générative. Le reste du département et les intégrations réelles restent à construire.
