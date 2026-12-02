@@ -23,12 +23,13 @@ def render_page(path,query,channel):
         for s in SERVICES:
             page=page.replace('href="/?service='+s+'#projet"','href="/?'+urlencode({"service":s,"source":channel})+'#projet"')
         if service in SERVICES:page=page.replace('<option value="'+service+'">','<option value="'+service+'" selected>')
-        return page
+        return page.replace('href="tel:+33683430120"', 'href="/call?source='+channel+'"')
     page=PROJECT
     if service in SERVICES:
         title,check=SERVICES[service]
         page=page.replace("Votre projet : les prochaines étapes",escape(title)).replace("<ul>","<p><strong>À préparer :</strong> "+escape(check)+"</p><ul>")
-    return page.replace('<a href="/">Retour','<p><a href="tel:+33683430120">Appeler le 06 83 43 01 20 pour discuter de votre projet</a></p><a href="/">Retour')
+    return page.replace('<a href="/">Retour','<p><a href="/call?source='+channel+'">Appeler le 06 83 43 01 20 pour discuter de votre projet</a></p><a href="/">Retour')
+CALL_PAGE="""<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contacter France Clim Énergie</title><style>body{font:18px/1.6 system-ui;color:#1d1d1f;background:#f5f5f7;max-width:620px;margin:60px auto;padding:24px}main{background:white;padding:32px}a.call{display:block;background:#0066cc;color:white;text-align:center;padding:15px;border-radius:99px;text-decoration:none}a{color:#0066cc}</style><main><h1>Parlons de votre projet.</h1><p>France Clim Énergie · Bouches-du-Rhône</p><a class="call" href="tel:+33683430120">Appeler le 06 83 43 01 20</a><p>Vous pouvez également composer le numéro directement. Aucun appel n'est lancé sans votre action.</p><a href="/">Retour au site</a></main></html>"""
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_GET(self):
@@ -42,6 +43,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length",str(len(body)))
             self.end_headers();self.wfile.write(body);return
         traffic.record(self.path)
+        if path=="/call":
+            body=CALL_PAGE.encode()
+            self.send_response(200)
+            self.send_header("Content-Type","text/html; charset=utf-8")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("X-Robots-Tag","noindex, nofollow")
+            self.send_header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers();self.wfile.write(body);return
         if path not in ("/","/projet","/health","/robots.txt"):self.send_error(404);return
         try:channel=source(self.path)
         except ValueError:channel="direct"
