@@ -18,8 +18,8 @@ class Traffic:
         try:s=source(url)
         except ValueError:s="direct"
         path=urlsplit(url).path
-        if path not in ("/","/projet"):return
+        if path not in ("/","/projet","/call"):return
         with self.lock:self.counts[(s,path)]+=1
     def report(self):
         with self.lock:
-            return {"mode":"volatile_demo","channels":{c:{"page_requests":self.counts[c,"/"],"project_requests":self.counts[c,"/projet"]} for c in (*CHANNELS,"direct")}}
+            return {"mode":"volatile_demo","channels":{c:{"page_requests":self.counts[c,"/"],"project_requests":self.counts[c,"/projet"],"call_intents":self.counts[c,"/call"]} for c in (*CHANNELS,"direct")}}
