@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from html import escape
 from radar import Radar
+from neural import Neural
 from sync import Sync
 from performance import decisions
 from strategy import Strategist
@@ -22,6 +23,7 @@ class Pilot:
         self.thread=None
         self.error=""
         self.radar=Radar(self.root)
+        self.neural=Neural(self.root)
         self.sync=Sync(brain)
         self.strategist=Strategist(self.root,os.environ.get('HYPERBRAIN_MODEL',''))
     def running(self):
@@ -52,6 +54,7 @@ class Pilot:
         self.root.mkdir(parents=True,exist_ok=True)
         s=self.brain.snapshot()
         plan=self.brain.plan()
+        self.neural.cycle(s['leads'])
         pages=[]
         ads=[]
         radar=self.radar.report()
