@@ -30,3 +30,6 @@ python -m unittest -v
 
 ## V0.2 — pilote local
 Démarrer le pilote depuis le tableau de bord. Toutes les 60 secondes il prépare des brouillons pour 15 villes et quatre prestations, un CSV publicitaire et un rapport dans generated/. Il ne publie rien et ne dépense rien. Les textes sont des modèles déterministes, pas une IA générative. Le reste du département et les intégrations réelles restent à construire.
+
+## V0.3 — Radar territorial
+Le pilote interroge geo.api.gouv.fr pour les communes du 13 et Open-Meteo pour les 12 communes les plus peuplées, au maximum une fois par heure. Le classement heuristique combine population et températures disponibles. Les brouillons couvrent les communes retournées; en cas d'échec initial, les 15 villes d'origine restent disponibles. Aucun score ne constitue un prospect réel. Les conditions d'utilisation des données météo pour un usage commercial doivent être vérifiées avant production. Les appels réseau sont effectués uniquement au démarrage du pilote. Aucun achat ni publication.
