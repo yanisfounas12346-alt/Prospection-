@@ -63,3 +63,6 @@ Le formulaire collecte une préférence de rappel (matin, après-midi, fin de jo
 
 ## V0.13 — préparation de mise en service
 Exécuter `python preflight.py` : vérifie un parcours local sur bases temporaires et la présence des paramètres, sans exposer de secrets. La synchronisation HTTPS refuse désormais les redirections afin de ne pas transmettre la clé à un autre hôte. Pour Render : service Docker depuis ce dépôt, Dockerfile.gateway, port 8080, disque persistant monté sur /data, endpoint /health, et variables HYPERBRAIN_GATEWAY_KEY, FRANCE_CLIM_IDENTITY, FRANCE_CLIM_PRIVACY. Vérifier le tarif du disque et du service avant création. Le service ne doit pas recevoir de trafic réel avant vérification juridique, sécurité et tests. Ne jamais placer les secrets dans GitHub. Le serveur local n'est jamais publié. Aucun hébergement n'est créé par cette mise à jour.
+
+## V0.14 — état opérationnel
+Le tableau de bord distingue les connecteurs configurés, les observations disponibles et les actions non implémentées. Aucune rentabilité n'est affirmée sans résultats enregistrés. Exécuter python -m unittest -v puis python preflight.py avant exploitation. Les contrôles GitHub disponibles ne permettent pas de confirmer le résultat des workflows push. Aucun changement de service Render ni dépense.
