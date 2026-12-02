@@ -1,4 +1,7 @@
 import os
+import json
+from traffic import Traffic, source
+traffic=Traffic()
 from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
@@ -10,8 +13,21 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_GET(self):
         path=urlsplit(self.path).path
+        if path=="/stats":
+            body=json.dumps(traffic.report()).encode()
+            self.send_response(200)
+            self.send_header("Content-Type","application/json")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("X-Robots-Tag","noindex, nofollow")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers();self.wfile.write(body);return
+        traffic.record(self.path)
         if path not in ("/","/projet","/health","/robots.txt"):self.send_error(404);return
         body=({" /":HTML,"/":HTML,"/projet":PROJECT,"/health":"ok","/robots.txt":"User-agent: *\nDisallow: /"}[path]).encode()
+        if path=="/":
+            try:channel=source(self.path)
+            except ValueError:channel="direct"
+            body=body.replace(b'<form action="/projet" method="get">', ('<form action="/projet" method="get"><input type="hidden" name="source" value="'+channel+'">').encode())
         self.send_response(200)
         self.send_header("Content-Type","text/html; charset=utf-8" if path in ("/","/projet") else "text/plain")
         self.send_header("X-Robots-Tag","noindex, nofollow")
