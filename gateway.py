@@ -3,7 +3,7 @@ import os, sqlite3, secrets, time, hmac, json, threading, re
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
-from intake import landing, normalize_contact, authorized
+from intake import landing, normalize_contact, authorized, availability
 from brain import SERVICES, CHANNELS
 
 class Queue:
@@ -22,7 +22,7 @@ class Queue:
         postal=str(data["postal"]); service=data["service"];channel=data.get("channel","seo_local")
         urgency=int(data.get("urgency",1))
         if not re.fullmatch(r"13[0-9]{3}",postal) or service not in SERVICES or channel not in CHANNELS or urgency not in (1,2,3) or data.get("consent") is not True or data.get("company_website"):raise ValueError("Invalid request")
-        payload=dict(postal=postal,service=service,channel=channel,urgency=urgency,contact=normalize_contact(data["contact"]),consent=True)
+        payload=dict(postal=postal,service=service,channel=channel,urgency=urgency,contact=normalize_contact(data["contact"]),consent=True,availability=availability(data.get("availability","")))
         i=secrets.token_hex(16)
         with self.db() as c:
             c.execute("DELETE FROM queue WHERE created<?",(int(time.time())-30*86400,))
