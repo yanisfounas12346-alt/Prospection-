@@ -1,8 +1,9 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 from html import escape
 from pathlib import Path
-import secrets, hmac, json
+import secrets, hmac, json, os
+from intake import receive, authorized, landing
 from decimal import Decimal, InvalidOperation
 from pilot import Pilot
 from brain import Brain, CHANNELS, SERVICES
@@ -29,10 +30,12 @@ def page(message=""):
     journal="".join(f'<p>{escape(x["stamp"])} · {escape(x["kind"])} · {escape(x["detail"])}</p>' for x in s["events"])
     lead=form("lead",f'<input name="postal" placeholder="Code postal" required><select name="service">{options(SERVICES)}</select><input name="contact" placeholder="Contact" required><select name="channel">{options(CHANNELS)}</select><select name="urgency"><option value="1">Normal</option><option value="2">Rapide</option><option value="3">Urgent</option></select><label><input type="checkbox" name="consent" required> Contact demandé par le particulier</label>')
     outcome=form("outcome",'<input type="number" name="id" placeholder="ID prospect" required><select name="status"><option value="qualified">Qualifié</option><option value="won">Signé</option><option value="lost">Perdu</option></select><input type="number" name="margin" value="0" placeholder="Marge en centimes">')
-    return f"""<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HyperBrain Acquisition</title><style>body{{font:16px system-ui;background:#101827;color:#e5edf6;max-width:1000px;margin:40px auto;padding:16px}}section{{background:#1d293b;padding:20px;margin:16px 0;border-radius:12px}}input,select,button{{padding:10px;margin:5px;border-radius:6px;border:1px solid #718096}}button{{background:#5eead4;color:#10242b;font-weight:bold}}table{{width:100%;text-align:left}}td,th{{padding:8px}}small{{color:#a7bacd}}</style><h1>HyperBrain · France Clim</h1><p>Acquisition locale — Bouches-du-Rhône</p><p><strong>{escape(message)}</strong></p><section><h2>Capital disponible : {euros(s["cap"]-s["used"])}</h2><p>Engagements : {euros(s["used"])}</p>{budget}</section><section><h2>Pilote autonome V0.4</h2>{controls}<p>Brouillons locaux : {len(report.get("pages",[]))} pages · {report.get("campaign_count",0)} annonces</p><p>Publication et dépenses réelles : désactivées.</p><p>{escape(pilot.error)}</p><p>Dossier generated/ : pages HTML, campagnes CSV et rapport JSON.</p></section><section><h2>Radar 13 — données publiques</h2><p>{radar.get("communes",0)} communes · météo disponible pour {radar.get("weather_count",0)} communes</p><p>{escape(pilot.radar.error or radar.get("weather_error",""))}</p><small>Dernière collecte : {escape(radar.get("timestamp","aucune"))}. Scores heuristiques, pas de prospects détectés.</small><table><tr><th>Commune</th><th>Population</th><th>Max °C (3 jours)</th><th>Clim</th><th>Chauffe-eau</th></tr>{radar_rows}</table></section><section><h2>Laboratoire de stratégies V0.4</h2><p>Mode : {escape(strategies.get("mode","en attente"))}</p><p>{escape(strategies.get("error",""))}</p><small>Propositions uniquement, non validées et non diffusées.</small><table><tr><th>Ville</th><th>Service</th><th>Canal</th><th>Angle</th><th>Budget proposé</th></tr>{strategy_rows}</table></section><section><h2>Décision adaptative</h2><p>Canal suggéré : {escape(p["channel"])} · test proposé : {euros(p["suggested_cents"])}</p><small>Recommandation uniquement. Aucun paiement ni campagne exécuté.</small></section><section><h2>Performance réelle enregistrée</h2><table><tr><th>Canal</th><th>Signés</th><th>Perdus</th><th>Coût</th><th>Marge - coût</th></tr>{rows}</table></section><section><h2>Nouvelle demande entrante</h2>{lead}</section><section><h2>Retour commercial</h2>{outcome}{leads}</section><section><h2>Journal des actions</h2>{journal}</section></html>"""
+    return f"""<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HyperBrain Acquisition</title><style>body{{font:16px system-ui;background:#101827;color:#e5edf6;max-width:1000px;margin:40px auto;padding:16px}}section{{background:#1d293b;padding:20px;margin:16px 0;border-radius:12px}}input,select,button{{padding:10px;margin:5px;border-radius:6px;border:1px solid #718096}}button{{background:#5eead4;color:#10242b;font-weight:bold}}table{{width:100%;text-align:left}}td,th{{padding:8px}}small{{color:#a7bacd}}</style><h1>HyperBrain · France Clim</h1><p>Acquisition locale — Bouches-du-Rhône</p><p><strong>{escape(message)}</strong></p><section><h2>Capital disponible : {euros(s["cap"]-s["used"])}</h2><p>Engagements : {euros(s["used"])}</p>{budget}</section><section><h2>Pilote autonome V0.5</h2>{controls}<p>Brouillons locaux : {len(report.get("pages",[]))} pages · {report.get("campaign_count",0)} annonces</p><p>Publication et dépenses réelles : désactivées.</p><p>{escape(pilot.error)}</p><p>Dossier generated/ : pages HTML, campagnes CSV et rapport JSON.</p></section><section><h2>Radar 13 — données publiques</h2><p>{radar.get("communes",0)} communes · météo disponible pour {radar.get("weather_count",0)} communes</p><p>{escape(pilot.radar.error or radar.get("weather_error",""))}</p><small>Dernière collecte : {escape(radar.get("timestamp","aucune"))}. Scores heuristiques, pas de prospects détectés.</small><table><tr><th>Commune</th><th>Population</th><th>Max °C (3 jours)</th><th>Clim</th><th>Chauffe-eau</th></tr>{radar_rows}</table></section><section><h2>Laboratoire de stratégies V0.4</h2><p>Mode : {escape(strategies.get("mode","en attente"))}</p><p>{escape(strategies.get("error",""))}</p><small>Propositions uniquement, non validées et non diffusées.</small><table><tr><th>Ville</th><th>Service</th><th>Canal</th><th>Angle</th><th>Budget proposé</th></tr>{strategy_rows}</table></section><section><h2>Décision adaptative</h2><p>Canal suggéré : {escape(p["channel"])} · test proposé : {euros(p["suggested_cents"])}</p><small>Recommandation uniquement. Aucun paiement ni campagne exécuté.</small></section><section><h2>Performance réelle enregistrée</h2><table><tr><th>Canal</th><th>Signés</th><th>Perdus</th><th>Coût</th><th>Marge - coût</th></tr>{rows}</table></section><section><h2>Acquisition entrante V0.5</h2><p><a style="color:#5eead4" href="/devis">Ouvrir le formulaire client local</a></p><p>Réception API : {"configurée" if len(os.environ.get("HYPERBRAIN_INGEST_KEY",""))>=32 else "désactivée"}. Site non publié.</p></section><section><h2>Nouvelle demande entrante</h2>{lead}</section><section><h2>Retour commercial</h2>{outcome}{leads}</section><section><h2>Journal des actions</h2>{journal}</section></html>"""
 class Handler(BaseHTTPRequestHandler):
     def send_page(self,msg="",status=200):
-        b=page(msg).encode()
+        self.send_html(page(msg),status)
+    def send_html(self,html,status=200):
+        b=html.encode()
         self.send_response(status)
         self.send_header("Content-Type","text/html; charset=utf-8")
         self.send_header("Cache-Control","no-store")
@@ -43,15 +46,29 @@ class Handler(BaseHTTPRequestHandler):
     def valid_host(self):
         return self.headers.get("Host") in ("127.0.0.1:8765","localhost:8765")
     def do_GET(self):
-        if not self.valid_host() or self.path!="/": self.send_error(404); return
+        if not self.valid_host(): self.send_error(403); return
+        u=urlsplit(self.path)
+        if u.path=="/devis":
+            channel=parse_qs(u.query).get("channel",["seo_local"])[0]
+            self.send_html(landing(token,channel)); return
+        if u.path!="/": self.send_error(404); return
         self.send_page()
     def do_POST(self):
         if not self.valid_host(): self.send_error(403); return
         try:
             n=int(self.headers.get("Content-Length","0"))
             if not 0<n<=8192: raise ValueError("Requête invalide")
-            f={k:v[0] for k,v in parse_qs(self.rfile.read(n).decode(),max_num_fields=20).items()}
+            raw=self.rfile.read(n)
+            if self.path=="/api/leads":
+                if not authorized(self.headers.get("Authorization",""),os.environ.get("HYPERBRAIN_INGEST_KEY","")): self.send_error(403); return
+                i=receive(brain,json.loads(raw))
+                body=json.dumps({"id":i,"status":"received"}).encode()
+                self.send_response(201); self.send_header("Content-Type","application/json"); self.send_header("Cache-Control","no-store"); self.send_header("Content-Length",str(len(body))); self.end_headers(); self.wfile.write(body); return
+            f={k:v[0] for k,v in parse_qs(raw.decode(),max_num_fields=20).items()}
             if not hmac.compare_digest(f.get("csrf",""),token): self.send_error(403); return
+            if self.path=="/request":
+                receive(brain,{**f,"consent":f.get("consent")=="on"})
+                self.send_html(landing(token,f.get("channel","seo_local"),"Votre demande a été enregistrée.")); return
             if self.path=="/budget":
                 amount=Decimal(f["euros"])*100
                 if not amount.is_finite() or amount!=amount.to_integral_value() or not 0<=amount<=100000000: raise ValueError("Budget invalide")
@@ -62,8 +79,10 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path=="/outcome": brain.outcome(int(f["id"]),f["status"],int(f["margin"]))
             else: self.send_error(404); return
             self.send_response(303); self.send_header("Location","/"); self.end_headers()
-        except (ValueError,KeyError,InvalidOperation) as e:
-            self.send_page(str(e),400)
+        except (ValueError,KeyError,InvalidOperation,TypeError) as e:
+            if self.path=="/request": self.send_html(landing(token,message="Demande invalide ou déjà enregistrée."),400)
+            elif self.path=="/api/leads": self.send_error(400,"Invalid or duplicate lead")
+            else: self.send_page(str(e),400)
 if __name__=="__main__":
     print("HyperBrain : http://127.0.0.1:8765")
     ThreadingHTTPServer(("127.0.0.1",8765),Handler).serve_forever()
