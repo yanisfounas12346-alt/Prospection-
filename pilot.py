@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from html import escape
 from radar import Radar
+from sync import Sync
 from strategy import Strategist
 import os
 
@@ -20,6 +21,7 @@ class Pilot:
         self.thread=None
         self.error=""
         self.radar=Radar(self.root)
+        self.sync=Sync(brain)
         self.strategist=Strategist(self.root,os.environ.get('HYPERBRAIN_MODEL',''))
     def running(self):
         return self.thread is not None and self.thread.is_alive()
@@ -34,6 +36,7 @@ class Pilot:
     def loop(self):
         while not self.stop_event.is_set():
             try:
+                self.sync.cycle()
                 self.radar.refresh()
                 if not self.stop_event.is_set(): self.cycle()
                 self.error=""

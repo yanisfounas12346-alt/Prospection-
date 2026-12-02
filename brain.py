@@ -61,6 +61,21 @@ class Brain:
             i=c.execute("INSERT INTO leads(postal,service,contact,urgency,channel) VALUES(?,?,?,?,?)",(postal,service,contact,urgency,channel)).lastrowid
             self.event(c,"lead",{"id":i,"channel":channel})
             return i
+    def import_gateway(self,external_id,data):
+        from intake import normalize_contact
+        import re
+        if not re.fullmatch("[a-f0-9]{32}",external_id):raise ValueError("Identifiant invalide")
+        postal=str(data["postal"]);service=data["service"];channel=data["channel"];urgency=data["urgency"]
+        contact=normalize_contact(data["contact"])
+        if not re.fullmatch("13[0-9]{3}",postal) or service not in SERVICES or channel not in CHANNELS or urgency not in (1,2,3) or data.get("consent") is not True:raise ValueError("Demande invalide")
+        with self.tx() as c:
+            c.execute("CREATE TABLE IF NOT EXISTS gateway_imports(id TEXT PRIMARY KEY)")
+            if c.execute("SELECT id FROM gateway_imports WHERE id=?",(external_id,)).fetchone():return False
+            if not c.execute("SELECT id FROM leads WHERE contact=? AND postal=? AND service=? AND status IN ('new','qualified')",(contact,postal,service)).fetchone():
+                i=c.execute("INSERT INTO leads(postal,service,contact,urgency,channel) VALUES(?,?,?,?,?)",(postal,service,contact,urgency,channel)).lastrowid
+                self.event(c,"gateway_lead",{"id":i,"channel":channel})
+            c.execute("INSERT INTO gateway_imports VALUES(?)",(external_id,))
+            return True
     def outcome(self,i,status,margin=0):
         if status not in ("qualified","won","lost") or type(margin) is not int or (status!="won" and margin!=0): raise ValueError("Résultat invalide")
         with self.tx() as c:
