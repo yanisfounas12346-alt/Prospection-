@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from html import escape
 from radar import Radar
+from readiness import report as readiness_report
 from neural import Neural
 from executor import Executor
 from evolution import Evolution
@@ -86,6 +87,7 @@ class Pilot:
         self.write(self.root/"campaigns.csv",buf.getvalue())
         report={"mode":"preparation_locale","timestamp":datetime.now(timezone.utc).isoformat(),"plan":plan,"pages":pages,"campaign_count":len(ads),"territory_count":len(cities),"strategy_count":len(strategies["strategies"]),"paid_actions":0,"published_pages":0}
         self.write(self.root/"performance.json",json.dumps(decisions(s),ensure_ascii=False,indent=2))
+        self.write(self.root/"readiness.json",json.dumps(readiness_report(self,s),ensure_ascii=False,indent=2))
         self.write(self.root/"report.json",json.dumps(report,ensure_ascii=False,indent=2))
         with self.brain.tx() as c:
             self.brain.event(c,"pilot_cycle",{"pages":len(pages),"ads":len(ads),"channel":plan["channel"],"suggested_cents":plan["suggested_cents"],"mode":"draft"})
