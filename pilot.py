@@ -5,6 +5,7 @@ from pathlib import Path
 from html import escape
 from radar import Radar
 from sync import Sync
+from performance import decisions
 from strategy import Strategist
 import os
 
@@ -68,6 +69,7 @@ class Pilot:
         w=csv.writer(buf);w.writerow(["ville","prestation","titre_brouillon","description","mot_cle","statut"]);w.writerows(ads)
         self.write(self.root/"campaigns.csv",buf.getvalue())
         report={"mode":"preparation_locale","timestamp":datetime.now(timezone.utc).isoformat(),"plan":plan,"pages":pages,"campaign_count":len(ads),"territory_count":len(cities),"strategy_count":len(strategies["strategies"]),"paid_actions":0,"published_pages":0}
+        self.write(self.root/"performance.json",json.dumps(decisions(s),ensure_ascii=False,indent=2))
         self.write(self.root/"report.json",json.dumps(report,ensure_ascii=False,indent=2))
         with self.brain.tx() as c:
             self.brain.event(c,"pilot_cycle",{"pages":len(pages),"ads":len(ads),"channel":plan["channel"],"suggested_cents":plan["suggested_cents"],"mode":"draft"})

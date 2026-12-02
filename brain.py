@@ -92,7 +92,7 @@ class Brain:
             return dict(cap=cap,used=self.used(c),channels=stats,leads=[dict(r) for r in c.execute("SELECT * FROM leads ORDER BY urgency DESC,id DESC")],events=[dict(r) for r in c.execute("SELECT * FROM events ORDER BY id DESC LIMIT 20")])
     def plan(self):
         s=self.snapshot()
-        remaining=s["cap"]-s["used"]
+        remaining=max(0,s["cap"]-s["used"])
         # Exploration prudente : conversions observées, marge et coût attribué.
         def score(x):
             p=random.betavariate(1+x["won"],1+x["lost"])
