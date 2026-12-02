@@ -16,6 +16,7 @@ class Brain:
             CREATE TABLE IF NOT EXISTS leads(id INTEGER PRIMARY KEY, postal TEXT NOT NULL, service TEXT NOT NULL, contact TEXT NOT NULL, urgency INTEGER NOT NULL, channel TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', margin INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, stamp TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL);
             """)
+            c.execute("CREATE TABLE IF NOT EXISTS appointments(lead_id INTEGER PRIMARY KEY, preference TEXT NOT NULL DEFAULT '', slot TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'requested')")
     @contextmanager
     def tx(self):
         c=sqlite3.connect(self.path,timeout=10)
@@ -51,7 +52,9 @@ class Brain:
         with self.tx() as c:
             if c.execute("UPDATE spend SET status=? WHERE id=? AND status='reserved'",("paid" if paid else "cancelled",i)).rowcount!=1: raise ValueError("Réservation introuvable ou clôturée")
             self.event(c,"settle",{"id":i,"paid":paid})
-    def lead(self,postal,service,contact,urgency,channel,consent):
+    def lead(self,postal,service,contact,urgency,channel,consent,preference=""):
+        from intake import availability
+        preference=availability(preference)
         postal=str(postal).strip()
         contact=str(contact).strip()
         if len(postal)!=5 or not postal.isascii() or not postal.isdigit() or not postal.startswith("13"): raise ValueError("Hors secteur 13")
@@ -59,23 +62,40 @@ class Brain:
         with self.tx() as c:
             if c.execute("SELECT id FROM leads WHERE contact=? AND postal=? AND service=? AND status IN ('new','qualified')",(contact,postal,service)).fetchone(): raise ValueError("Demande déjà active")
             i=c.execute("INSERT INTO leads(postal,service,contact,urgency,channel) VALUES(?,?,?,?,?)",(postal,service,contact,urgency,channel)).lastrowid
+            c.execute("INSERT INTO appointments(lead_id,preference) VALUES(?,?)",(i,preference))
             self.event(c,"lead",{"id":i,"channel":channel})
             return i
     def import_gateway(self,external_id,data):
-        from intake import normalize_contact
+        from intake import normalize_contact, availability
         import re
         if not re.fullmatch("[a-f0-9]{32}",external_id):raise ValueError("Identifiant invalide")
         postal=str(data["postal"]);service=data["service"];channel=data["channel"];urgency=data["urgency"]
         contact=normalize_contact(data["contact"])
+        preference=availability(data.get("availability",""))
         if not re.fullmatch("13[0-9]{3}",postal) or service not in SERVICES or channel not in CHANNELS or urgency not in (1,2,3) or data.get("consent") is not True:raise ValueError("Demande invalide")
         with self.tx() as c:
             c.execute("CREATE TABLE IF NOT EXISTS gateway_imports(id TEXT PRIMARY KEY)")
             if c.execute("SELECT id FROM gateway_imports WHERE id=?",(external_id,)).fetchone():return False
             if not c.execute("SELECT id FROM leads WHERE contact=? AND postal=? AND service=? AND status IN ('new','qualified')",(contact,postal,service)).fetchone():
                 i=c.execute("INSERT INTO leads(postal,service,contact,urgency,channel) VALUES(?,?,?,?,?)",(postal,service,contact,urgency,channel)).lastrowid
+                c.execute("INSERT INTO appointments(lead_id,preference) VALUES(?,?)",(i,preference))
                 self.event(c,"gateway_lead",{"id":i,"channel":channel})
             c.execute("INSERT INTO gateway_imports VALUES(?)",(external_id,))
             return True
+    def appointments(self):
+        with self.tx() as c:
+            return [dict(r) for r in c.execute("SELECT a.*,l.postal,l.service,l.contact FROM appointments a JOIN leads l ON l.id=a.lead_id WHERE l.status IN ('new','qualified') ORDER BY a.slot,a.lead_id")]
+    def schedule(self,i,slot):
+        from datetime import timedelta
+        dt=datetime.fromisoformat(slot)
+        if dt.tzinfo is None or dt<=datetime.now(timezone.utc) or dt>datetime.now(timezone.utc)+timedelta(days=90):raise ValueError("Créneau invalide ou hors des 90 prochains jours")
+        if dt.minute not in (0,30) or dt.second or dt.microsecond:raise ValueError("Créneaux par demi-heure")
+        stamp=dt.astimezone(timezone.utc).isoformat()
+        with self.tx() as c:
+            if not c.execute("SELECT id FROM leads WHERE id=? AND status IN ('new','qualified')",(i,)).fetchone():raise ValueError("Demande inactive")
+            if c.execute("SELECT lead_id FROM appointments WHERE slot=? AND lead_id!=? AND state='proposed'",(stamp,i)).fetchone():raise ValueError("Créneau déjà utilisé")
+            c.execute("INSERT INTO appointments(lead_id,slot,state) VALUES(?,?,'proposed') ON CONFLICT(lead_id) DO UPDATE SET slot=excluded.slot,state='proposed'",(i,stamp))
+            self.event(c,"appointment_proposed",{"id":i,"slot":stamp})
     def outcome(self,i,status,margin=0):
         if status not in ("qualified","won","lost") or type(margin) is not int or (status!="won" and margin!=0): raise ValueError("Résultat invalide")
         with self.tx() as c:
