@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: france-clim-hyperbrain-gateway
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    dockerfilePath: ./Dockerfile.gateway
+    autoDeployTrigger: off
+    healthCheckPath: /health
+    disk:
+      name: leads
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: HYPERBRAIN_GATEWAY_KEY
+        generateValue: true
+      - key: FRANCE_CLIM_IDENTITY
+        sync: false
+      - key: FRANCE_CLIM_PRIVACY
+        sync: false
