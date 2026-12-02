@@ -5,6 +5,8 @@ from pathlib import Path
 from html import escape
 from radar import Radar
 from neural import Neural
+from evolution import Evolution
+from ads_reader import AdsReader
 from sync import Sync
 from mail_radar import MailRadar
 from performance import decisions
@@ -25,6 +27,8 @@ class Pilot:
         self.error=""
         self.radar=Radar(self.root)
         self.neural=Neural(self.root)
+        self.evolution=Evolution(self.root)
+        self.ads=AdsReader(self.root)
         self.sync=Sync(brain)
         self.mail=MailRadar(brain)
         self.strategist=Strategist(self.root,os.environ.get('HYPERBRAIN_MODEL',''))
@@ -43,6 +47,7 @@ class Pilot:
             try:
                 self.sync.cycle()
                 if not self.stop_event.is_set(): self.mail.cycle()
+                if not self.stop_event.is_set(): self.ads.cycle()
                 self.radar.refresh()
                 if not self.stop_event.is_set(): self.cycle()
                 self.error=""
@@ -58,6 +63,7 @@ class Pilot:
         s=self.brain.snapshot()
         plan=self.brain.plan()
         self.neural.cycle(s['leads'])
+        self.evolution.cycle(s)
         pages=[]
         ads=[]
         radar=self.radar.report()
