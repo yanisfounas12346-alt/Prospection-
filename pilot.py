@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from html import escape
 from radar import Radar
+from site_monitor import SiteMonitor
 from readiness import report as readiness_report
 from neural import Neural
 from executor import Executor
@@ -28,6 +29,7 @@ class Pilot:
         self.thread=None
         self.error=""
         self.radar=Radar(self.root)
+        self.site=SiteMonitor(self.root)
         self.neural=Neural(self.root)
         self.executor=Executor(brain,self.root/'actions')
         self.evolution=Evolution(self.root)
@@ -51,6 +53,7 @@ class Pilot:
                 self.sync.cycle()
                 if not self.stop_event.is_set(): self.mail.cycle()
                 if not self.stop_event.is_set(): self.ads.cycle()
+                if not self.stop_event.is_set(): self.site.cycle()
                 self.radar.refresh()
                 if not self.stop_event.is_set(): self.cycle()
                 self.error=""
